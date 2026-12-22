@@ -434,14 +434,16 @@ baked transforms, triangles, normals and smoothing groups; budgets fail the buil
 `write_ids.py` reproduces the current `ArtIds.luau` byte-for-byte; `upload.py` exits 0 with
 "no key yet — previews only", refuses a config folder that isn't mode 700, and never prints the key.
 
-**Assumed, not yet checked against Roblox** (verify on the first approved upload and log in #422):
-- Endpoint `POST https://apis.roblox.com/assets/v1/assets`, header `x-api-key`, multipart fields
-  `request` (JSON: `assetType: "Model"`, `displayName`, `description`,
-  `creationContext.creator.userId`) and `fileContent` (FBX, `Content-Type: model/fbx`).
-- The response is an Operation (`operationId` / `path`, `done`); polling
-  `GET /assets/v1/operations/{id}` ends with `response.assetId`.
-- A changed model becomes a new version via `PATCH /assets/v1/assets/{assetId}` (same multipart),
-  keeping its id.
+**Checked against the Roblox docs 2026-12-22** (create.roblox.com/docs/cloud/guides/usage-assets): the
+create endpoint, `x-api-key`, the multipart `request` + `fileContent` fields, `model/fbx`, the
+`operations/{id}` poll ending in `response.assetId`, and PATCH for a new version — whose `request`
+must carry `assetType`, `assetId` and `creationContext` (fixed; it sent only `assetId`). 20 MB per file
+(our FBX are far smaller). Models upload as packages. No published rate limit, so `upload.py` retries
+429/5xx with backoff, stops at the first 401/403, and reports a moderation rejection.
+`upload_check.py` covers these offline. First run: `upload.py --limit 3`, check the scale in Studio,
+then the rest.
+
+**Still assumed** (verify on the first approved upload and log in #422):
 - Roblox reads the FBX at 1 unit = 1 stud with these axes (Studio's 3D Importer lets you pick the
   unit; Open Cloud may not — if the model arrives scaled, fix the export scale in `lowpoly.export_fbx`).
 - `InsertService:LoadAsset` returns the uploaded Model with one MeshPart per object, named after it.

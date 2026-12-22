@@ -3,6 +3,8 @@
 
     python3 tools/art/upload.py --dry-run    # show the plan; never touches the network
     python3 tools/art/upload.py              # upload approved, changed models
+    python3 tools/art/upload.py --limit 3    # trial: only the first 3 to upload (check scale in Studio)
+    python3 tools/art/upload.py --only walker/RAPTOR   # just that model (repeatable)
 
 For each manifest model whose batch is in manifest["approved"] (Jovan approves a batch's
 previews first, #438) and whose source hash (srchash.py, #440) differs from the one last uploaded:
@@ -33,6 +35,7 @@ MANIFEST = ART / "manifest.json"
 CONFIG = Path.home() / ".config" / "dinohunters"
 API = "https://apis.roblox.com/assets/v1"
 POLL_SECONDS, POLL_TRIES = 3, 60
+RETRIES, RETRY_BASE = 5, 4  # 429 / 5xx: wait Retry-After or 4, 8, 16, 32, 64 s
 
 _secrets = []
 
@@ -90,23 +93,45 @@ def _multipart(request, fbx):
     return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
 
-def _call(method, url, key, body=None, ctype=None):
-    req = urllib.request.Request(url, data=body, method=method, headers={"x-api-key": key})
-    if ctype:
-        req.add_header("Content-Type", ctype)
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            return json.loads(resp.read() or b"{}")
-    except urllib.error.HTTPError as err:
-        detail = err.read()[:300].decode(errors="replace")
-        raise RuntimeError(redact(f"{method} {url} -> HTTP {err.code}: {detail}")) from None
+class AuthError(RuntimeError):
+    """401/403: the key or its permissions are wrong; every other model would fail too."""
+
+
+def _call(method, url, key, body=None, ctype=None, sleep=time.sleep):
+    for attempt in range(RETRIES + 1):
+        req = urllib.request.Request(url, data=body, method=method, headers={"x-api-key": key})
+        if ctype:
+            req.add_header("Content-Type", ctype)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return json.loads(resp.read() or b"{}")
+        except urllib.error.HTTPError as err:
+            detail = err.read()[:300].decode(errors="replace")
+            msg = redact(f"{method} {url} -> HTTP {err.code}: {detail}")
+            if err.code in (401, 403):
+                raise AuthError(msg + " (check the key has Assets read + write)") from None
+            if (err.code == 429 or err.code >= 500) and attempt < RETRIES:
+                wait = err.headers.get("Retry-After") if err.headers else None
+                sleep(int(wait) if wait and wait.isdigit() else RETRY_BASE * 2 ** attempt)
+                continue
+            raise RuntimeError(msg) from None
+        except urllib.error.URLError as err:
+            if attempt < RETRIES:
+                sleep(RETRY_BASE * 2 ** attempt)
+                continue
+            raise RuntimeError(redact(f"{method} {url} -> {err.reason}")) from None
 
 
 def upload(name, entry, key, creator):
     fbx = ART / "out" / f"{name}.fbx"
     kind, model_key = name.split("/", 1)
     if entry.get("asset"):  # new version of the same asset: the id in ArtIds stays put
-        body, ctype = _multipart({"assetId": str(entry["asset"])}, fbx)
+        # docs: request carries assetType, assetId and creationContext (FBX only can be updated)
+        body, ctype = _multipart({
+            "assetType": "Model",
+            "assetId": str(entry["asset"]),
+            "creationContext": {"creator": {"userId": creator}},
+        }, fbx)
         op = _call("PATCH", f"{API}/assets/{entry['asset']}", key, body, ctype)
     else:
         request = {
@@ -127,6 +152,9 @@ def upload(name, entry, key, creator):
         raise RuntimeError(f"{name}: operation {op_id} not done after {POLL_SECONDS * POLL_TRIES} s")
     if "error" in op:
         raise RuntimeError(redact(f"{name}: {op['error']}"))
+    mod = op.get("response", {}).get("moderationResult", {}).get("moderationState")
+    if mod == "Rejected":
+        raise RuntimeError(f"{name}: rejected by Roblox moderation")
     asset = op.get("response", {}).get("assetId") or entry.get("asset")
     if not asset:
         raise RuntimeError(redact(f"{name}: no assetId in {json.dumps(op)[:300]}"))
@@ -135,6 +163,8 @@ def upload(name, entry, key, creator):
 
 def main(argv):
     dry = "--dry-run" in argv
+    only = {argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--only"}
+    limit = int(argv[argv.index("--limit") + 1]) if "--limit" in argv else None
     manifest = json.loads(MANIFEST.read_text())
     rows = plan(manifest)
     creds = None if dry else credentials()
@@ -144,15 +174,22 @@ def main(argv):
         print(f"  {name:<20} {entry['tris']:>5} tris  {action}")
     if dry or creds is None:
         return 0
-    failed = 0
+    failed = done = 0
     for name, entry, action in rows:
-        if action not in ("upload", "update"):
+        if action not in ("upload", "update") or (only and name not in only):
             continue
+        if limit is not None and done >= limit:
+            break
+        done += 1
         try:
             entry["asset"] = upload(name, entry, *creds)
             entry["uploadedHash"] = entry["hash"]
             MANIFEST.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
             print(f"  {name}: asset {entry['asset']}")
+        except AuthError as err:
+            print(f"  {name}: STOPPED {err}")
+            failed += 1
+            break
         except Exception as err:  # noqa: BLE001 - report, keep going, never leak the key
             failed += 1
             print(f"  {name}: FAILED {redact(err)}")
