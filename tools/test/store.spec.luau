@@ -42,7 +42,8 @@ test("Round 22 / #395 catalogue: names, tabs and Robux; every id blank, so nothi
 		TRAINING_2X = { "2× Training", "Passes", 299 },
 		EXTRA_TRAINING_SPOT = { "Extra Training Spot", "Hatchery", 199 },
 		SECOND_HATCHERY_HUT = { "Second Hatchery Hut", "Hatchery", 199 },
-		HATCH_NOW_SPECKLED = { "Hatch now — Speckled Egg", "Hatchery", 25 },
+		HATCH_NOW_MUD = { "Hatch now — Mud Egg", "Hatchery", 5 },
+		HATCH_NOW_SPECKLED = { "Hatch now — Speckled Egg", "Hatchery", 19 },
 		HATCH_NOW_GOLDEN = { "Hatch now — Golden Egg", "Hatchery", 79 },
 		FINISH_LEVEL = { "Finish this level", "Hatchery", 25 },
 	}
@@ -251,7 +252,7 @@ test("source guards: Server/Store grants nothing itself, sets ProcessReceipt onl
 end)
 
 -- PLAN T143b (#411-#414).
-test("T143b numbers: Amber packs, bundles, Hatch now (Mud gone), Finish this level", function()
+test("T143b numbers: Amber packs, bundles, Hatch now (Mud R$5), Finish this level", function()
 	local packs = {
 		AMBER_SACK = { 150000, "150,000 Amber — about 50 minutes of Normal hunting." },
 		AMBER_CRATE = { 700000, "700,000 Amber — about 4 hours of Normal hunting." },
@@ -265,7 +266,7 @@ test("T143b numbers: Amber packs, bundles, Hatch now (Mud gone), Finish this lev
 		TREEHOUSE_BUNDLE = { "TREEHOUSE,JUNGLE_GHOST,BAMBOO_BOOMSTICK", 249 },
 		STONE_AGE_BUNDLE = { "STONE_AGE,CROC_HIDE_CRUSHER,CROC_HIDE", 249 },
 		BRASS_GEAR_BUNDLE = { "BRASS_GEAR,MOUNTAIN_RESCUE,BRASS_SADDLE", 249 },
-		MIDNIGHT_BUNDLE = { "MIDNIGHT,NIGHT_PROWLER,SILVER_SPUR", 299 },
+		MIDNIGHT_BUNDLE = { "MIDNIGHT,NIGHT_PROWLER,SILVER_SPUR", 289 },
 		GOLD_RUSH_BUNDLE = { "GOLD_RUSH,GOLD_RUSH_SAFARI,ENGRAVED_GOLD", 599 },
 	}
 	for key, w in bundles do
@@ -273,7 +274,8 @@ test("T143b numbers: Amber packs, bundles, Hatch now (Mud gone), Finish this lev
 		eq(Store.row(key).robux, w[2], `{key} Robux`)
 		ok(Store.ready(Store.row(key) :: any), `{key} complete (only the id missing)`)
 	end
-	eq(Store.row("HATCH_NOW_MUD"), nil, "Mud's Hatch now removed (#413)")
+	eq(Store.row("HATCH_NOW_MUD").robux, 5, "Mud's Hatch now back at R$5 (Jovan 2026-12-22)")
+	ok(Store.ready(Store.row("HATCH_NOW_MUD") :: any), "Mud Hatch now complete (only the id missing)")
 	local finish = Store.row("FINISH_LEVEL") :: any
 	eq(finish.grant, "trainFinish")
 	eq(finish.type, "product")
@@ -369,4 +371,23 @@ test("T144 (Round 23): store wording — R$49, Hatch now rows name their egg", f
 	ok(fs.readFile("src/client/Pets.client.luau"):find("Incubator (", 1, true) == nil, "no 'Incubator' heading")
 	ok(fs.readFile("src/client/Home.client.luau"):find("string.lower(Theme.Currency)", 1, true) == nil, "Amber capitalised")
 	ok(fs.readFile("src/client/Hero.client.luau"):find("`{kit.meleeName}  {math.ceil(meleeWait)}s`", 1, true) ~= nil, "melee cooldown shown")
+end)
+
+test("value rises with spend (Jovan 2026-12-22): Amber packs and skin bundles never get worse per Robux as the price goes up", function()
+	local function amberOf(key: string): number
+		local row = Store.row(key)
+		if row.grant == "amber" then return row.amount end
+		local sum = 0
+		for _, item in row.items do sum += Config.Skins[item].price end
+		return sum
+	end
+	for _, line in { { "AMBER_SACK", "AMBER_CRATE", "AMBER_WAGON" },
+		{ "TREEHOUSE_BUNDLE", "STONE_AGE_BUNDLE", "BRASS_GEAR_BUNDLE", "MIDNIGHT_BUNDLE", "GOLD_RUSH_BUNDLE" } } do
+		local last = 0
+		for _, key in line do
+			local rate = amberOf(key) / Store.row(key).robux
+			ok(rate >= last, `{key}: {math.floor(rate)} Amber per Robux, below the cheaper item before it`)
+			last = rate
+		end
+	end
 end)

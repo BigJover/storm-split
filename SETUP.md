@@ -126,7 +126,7 @@ id simply stays hidden, so you can fill them a few at a time.
    through the same data store as Amber, and a receipt that can't be saved is never granted.
 2. create.roblox.com → **Creations** → the experience → **Monetization → Developer Products**
    → **Create** one per `product` row of the `Store` sheet (11 rows: Amber Sack / Crate /
-   Wagon, Hatch now — Speckled / Golden, the five skin bundles, Finish this level). Name it
+   Wagon, Hatch now — Mud / Speckled / Golden, the five skin bundles, Finish this level). Name it
    like the sheet's **Item** column and set the price to its **Robux** column (49, 199, 799,
    25, 79, 249, 249, 249, 299, 599, 25). Copy each product's **ID**.
 3. **Monetization → Passes** → **Create** one per `pass` row (2× Training 299, Extra Training
