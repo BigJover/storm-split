@@ -62,8 +62,8 @@ local USES = {
 	["src/client/Profile.client.luau"] = { "local top = SafeArea.top(GuiService:GetGuiInset().Y)", "local clear = SafeArea.topFor(" },
 	["src/client/Training.client.luau"] = { "panel.Position = UDim2.new(1, -16, 0, SafeArea.topFor(", "foldButton.Position = UDim2.new(1, -16, 0, SafeArea.topFor(" },
 	["src/client/Pets.client.luau"] = { "local top = SafeArea.topFor(" },
-	["src/client/Hud.client.luau"] = { "SafeArea.centreX(viewX, SafeArea.HUD_W, inset, live)", "startButton.Position = UDim2.new(0, x, 0, SafeArea.localTop(inset))", "local RESULTS_TOP = SafeArea.topFor(16,", "button.Position = UDim2.new(0, 12, 0, SafeArea.topFor(12," },
-	["src/client/Shop.client.luau"] = { "SafeArea.buildHud(inset)", "SafeArea.centreX(viewX, SafeArea.HUD_W, inset, live)" },
+	["src/client/Hud.client.luau"] = { "SafeArea.centreX(viewX, SafeArea.HUD_W, inset, live)", "startButton.Position = UDim2.new(0, x, 0, SafeArea.buildHud(inset, viewX, live).start - inset)", "local RESULTS_TOP = SafeArea.topFor(16,", "button.Position = UDim2.new(0, 12, 0, SafeArea.topFor(12," },
+	["src/client/Shop.client.luau"] = { "SafeArea.buildHud(inset, viewX, live)", "SafeArea.centreX(viewX, SafeArea.HUD_W, inset, live)" },
 	["src/client/Counter.client.luau"] = { "local top = SafeArea.topFor(" },
 }
 
@@ -147,16 +147,17 @@ end)
 
 test("no point of a control placed by topFor / centreX is in the chat window", function()
 	for _, viewX in { 320, 375, 480, 707, 1024, 1920 } do
-		-- The build stack (Start, H, M; 220 wide): on a window ≥ 540 px wide no corner is in
-		-- the chat window; narrower (phones; N20 keeps its height) its right end still clears.
+		-- The build stack (Start, H, M; 220 wide): at every width no corner is in the chat
+		-- window (#419: under ~540 px the stack drops under the chat box).
 		local cx = SafeArea.centreX(viewX, SafeArea.HUD_W, 58)
-		local hud = SafeArea.buildHud(58)
+		local hud = SafeArea.buildHud(58, viewX)
 		for _, y in { hud.start, hud.hero, hud.mastery } do
 			for _, px in { cx - 110, cx, cx + 109 } do
-				ok(viewX < 540 or not inChat(px, y), `{viewX}: build button at ({px}, {y})`)
+				ok(not inChat(px, y), `{viewX}: build button at ({px}, {y})`)
 			end
-			ok(not inChat(cx + 109, y), `{viewX}: its right end clear at y {y}`)
 		end
+		eq(hud.start, if viewX >= 540 then SafeArea.top(58) else SafeArea.chatTop(58), `{viewX}: stack drops only when it must`)
+		ok(OptionPick.top(900, true, viewX) >= hud.bottom, `{viewX}: the shop panel starts under M`)
 		ok(cx - 110 >= 0 and cx + 110 <= viewX, `{viewX}: Start inside the window`)
 		-- A centred panel w wide: its top from topFor(left) never lies in the window.
 		for _, w in { 300, 400, 540 } do

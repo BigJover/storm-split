@@ -309,7 +309,8 @@ Phase 11, art pass (2026-10-26 → 11-11, `RECAP.md` "Phase 11", calls `DECISION
   starting Fence (#357) — watch it in Run 10b and Jovan's play.
   Battle length is settled (batch 2): ≤ 15 min casual, ≤ 30 min Ranked, ~34 min co-op.
 - Unlocking everything = 5,325,000 Amber (×1000) ≈ 29.8 h on Normal: Jovan confirmed the pace.
-- Windows under ~540 px wide: Start / H / M sit partly under Roblox's chat window, only their
-  right end clickable (#419). Revisit on a real phone after publishing.
+- Windows under ~540 px wide: Start / H / M now drop under Roblox's chat window and are
+  clickable end to end (#470). On small portrait windows (e.g. 375×667) an open shop panel may
+  cover them (it closes with its key and X). Check on a real phone after publishing.
 - Scout Range path has range *and* its old damage/rate boosts — likely too strong; trim.
 - Folder is still named `~/Fortnite`.

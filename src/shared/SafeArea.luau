@@ -157,14 +157,19 @@ end
 -- The build-phase buttons top centre (Hud.client's Start; Shop.client's Choose hero and
 -- Unlocks & Mastery), screen coordinates, top edges and the lowest bottom. Start sits on
 -- the safe line; the other two keep their old spacing under it (PLAYTEST N20). Their x is
--- `centreX` (Run 14 F13b): clear of the chat window on windows ≥ ~540 px wide; narrower
--- (phone-sized) ones keep the stack where N20 needs it and only its right part clears.
+-- `centreX` (Run 14 F13b): clear of the chat window on windows ≥ ~540 px wide. Narrower
+-- ones (#419, fixed 2026-12-22): pass `viewportX` and the whole stack drops under the chat
+-- box instead, so every button is clickable end to end.
 SafeArea.START_H = 44
 SafeArea.HERO_H = 44
 SafeArea.MASTERY_H = 40
 SafeArea.HUD_W = 220 -- Start / Choose hero / Unlocks & Mastery width
-function SafeArea.buildHud(insetY: number?): { start: number, hero: number, mastery: number, bottom: number }
+function SafeArea.buildHud(insetY: number?, viewportX: number?, live: ChatRect?): { start: number, hero: number, mastery: number, bottom: number }
 	local start = SafeArea.top(insetY)
+	if viewportX then
+		local x = SafeArea.centreX(viewportX, SafeArea.HUD_W, insetY, live)
+		start = SafeArea.topFor(x - SafeArea.HUD_W / 2, insetY, live)
+	end
 	local hero = start + 96
 	local mastery = start + 146
 	return { start = start, hero = hero, mastery = mastery, bottom = mastery + SafeArea.MASTERY_H }

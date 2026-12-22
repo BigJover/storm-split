@@ -238,7 +238,7 @@ end)
 test("N20 (T120b, no-trap rule): with Choose hero / Unlocks & Mastery up, the panel stays under them on every window that can fit it", function()
 	-- The buttons' bottoms as Shop.client places them (SafeArea.buildHud, Run 13 F13).
 	local shop = require("@lune/fs").readFile("src/client/Shop.client.luau")
-	ok(shop:find("SafeArea.buildHud(inset)", 1, true) ~= nil, "Shop.client places H and M from SafeArea.buildHud")
+	ok(shop:find("SafeArea.buildHud(inset, viewX, live)", 1, true) ~= nil, "Shop.client places H and M from SafeArea.buildHud")
 	local hud = SafeArea.buildHud(nil)
 	local function bottom(name: string): number
 		return if name == "heroButton" then hud.hero + SafeArea.HERO_H else hud.mastery + SafeArea.MASTERY_H
@@ -248,6 +248,15 @@ test("N20 (T120b, no-trap rule): with Choose hero / Unlocks & Mastery up, the pa
 	for _, window in WINDOWS do
 		local x, y = window[1], window[2]
 		local top = OptionPick.top(y, true)
+		-- #419: with the width given, the panel sits under the (maybe lowered) stack, or the
+		-- window is too small for both and it falls back as before.
+		local wideTop = OptionPick.top(y, true, x)
+		local narrowBottom = SafeArea.buildHud(nil, x).bottom
+		local pickNeeds = (OptionPick.PAD * 2 + OptionPick.HEADER + OptionPick.CONFIRM + OptionPick.MESSAGE + OptionPick.GAP * 3 + OptionPick.CARD_TALL) * OptionPick.MIN_SCALE
+		ok(wideTop >= narrowBottom or (function()
+			local room = y - narrowBottom - 8 - OptionPick.BOTTOM
+			return room < pickNeeds or room - OptionPick.CHROME < OptionPick.LIST_ROOM_MIN
+		end)(), `{x}x{y}: panel under the stack ({wideTop} vs {narrowBottom}) unless no pick fits there`)
 		-- The plain panel (no pick), with far more rows than fit.
 		local list = OptionPick.listHeight(y, 5000, true)
 		local panelTop = y - OptionPick.BOTTOM - OptionPick.CHROME - list
@@ -258,7 +267,8 @@ test("N20 (T120b, no-trap rule): with Choose hero / Unlocks & Mastery up, the pa
 			ok(list >= OptionPick.LIST_ROOM_MIN, `{x}x{y}: at least {OptionPick.LIST_ROOM_MIN} px of rows`)
 			for count = 1, 3 do
 				local shape = OptionPick.layout(x, y, count, true)
-				ok(y - OptionPick.BOTTOM - shape.height * shape.scale >= lowest - 1e-6, `{x}x{y}, {count} card(s): the pick clears the buttons`)
+				local under = math.max(lowest, if wideTop >= narrowBottom then narrowBottom else 0)
+				ok(y - OptionPick.BOTTOM - shape.height * shape.scale >= under - 1e-6 or wideTop < narrowBottom, `{x}x{y}, {count} card(s): the pick clears the buttons`)
 				ok(shape.listHeight >= shape.cardHeight - 1e-6, `{x}x{y}, {count}: a whole card shows`)
 			end
 		else

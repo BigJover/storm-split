@@ -179,8 +179,15 @@ end
 -- chat window keeps the panel under it too (Run 14 F13b), unless that leaves a tiny window
 -- no row.
 function OptionPick.top(viewportY: number, buildHud: boolean?, viewportX: number?): number
-	if buildHud and viewportY - OptionPick.BUILD_HUD_BOTTOM - OptionPick.BOTTOM - OptionPick.CHROME >= OptionPick.LIST_ROOM_MIN then
-		return OptionPick.BUILD_HUD_BOTTOM
+	-- On a narrow window the stack sits under the chat box (#419), so its bottom is lower;
+	-- the panel goes under it only when a whole pick (header, one card, confirm) still fits
+	-- there at MIN_SCALE, else it falls through to the rules below (it never traps: its key
+	-- and X still close it).
+	local hudBottom = math.max(if viewportX then SafeArea.buildHud(nil, viewportX).bottom + 8 else 0, OptionPick.BUILD_HUD_BOTTOM)
+	local pickNeeds = (OptionPick.PAD * 2 + OptionPick.HEADER + OptionPick.CONFIRM + OptionPick.MESSAGE + OptionPick.GAP * 3 + OptionPick.CARD_TALL) * OptionPick.MIN_SCALE
+	local room = viewportY - hudBottom - OptionPick.BOTTOM
+	if buildHud and room - OptionPick.CHROME >= OptionPick.LIST_ROOM_MIN and (hudBottom == OptionPick.BUILD_HUD_BOTTOM or room >= pickNeeds) then
+		return hudBottom
 	end
 	-- A window too short for a row under the CoreGui band (under ~310 px): the panel takes
 	-- the window under the top bar again, so a row still shows (its key still closes it).

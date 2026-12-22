@@ -66,7 +66,7 @@ local function placeStart()
 	local live = SafeArea.liveChat(TextChatService)
 	local viewX = if camera then camera.ViewportSize.X else 800
 	local x = SafeArea.centreX(viewX, SafeArea.HUD_W, inset, live)
-	startButton.Position = UDim2.new(0, x, 0, SafeArea.localTop(inset))
+	startButton.Position = UDim2.new(0, x, 0, SafeArea.buildHud(inset, viewX, live).start - inset) -- under the chat box on narrow windows (#419)
 end
 placeStart()
 if workspace.CurrentCamera then

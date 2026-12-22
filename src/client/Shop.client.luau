@@ -168,7 +168,7 @@ do
 		-- In line with Start, which moves right, clear of the chat window (Run 14 F13b).
 		local live = SafeArea.liveChat(TextChatService)
 		local viewX = workspace.CurrentCamera.ViewportSize.X
-		local hud = SafeArea.buildHud(inset)
+		local hud = SafeArea.buildHud(inset, viewX, live)
 		local x = SafeArea.centreX(viewX, SafeArea.HUD_W, inset, live)
 		heroButton.Position = UDim2.new(0, x, 0, hud.hero - inset)
 		masteryButton.Position = UDim2.new(0, x, 0, hud.mastery - inset)
