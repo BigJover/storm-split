@@ -2317,17 +2317,20 @@ def validate_store(data, problems, notes):
 CURRENCY_WORD = "Amber"
 
 
-def best_amber_per_robux(data):
-    """The most Amber one Robux buys in any Amber pack (None while no pack is priced)."""
+def best_amber_per_robux(data, max_robux=None):
+    """The most Amber one Robux buys in any Amber pack (None while no pack is priced); with
+    `max_robux`, only packs costing at most that (Jovan 2026-12-24: the more you spend the better
+    the deal, so a bundle is judged against the packs you could buy for the same money)."""
     rates = [r["amount"] / r["robux"] for r in data["Store"].values()
-             if r["grant"] == "amber" and r["amount"] and r["robux"]]
+             if r["grant"] == "amber" and r["amount"] and r["robux"]
+             and (max_robux is None or r["robux"] <= max_robux)]
     return max(rates) if rates else None
 
 
 def validate_bundle(data, key, row, problems):
     """A bundle (#412) = one tower set + one hunter skin + one weapon skin, each sold for Amber
     (level skins never in bundles), and never dearer than buying its items with Amber from the
-    best pack (no trap).
+    best pack it could buy instead (one at or below its price; no trap).
 
     >>> d = {"Skins": {"T": {"kind": "tower", "price": 400000, "level": None},
     ...      "H": {"kind": "hunter", "price": 500000, "level": None},
@@ -2341,7 +2344,10 @@ def validate_bundle(data, key, row, problems):
     >>> p = []; validate_bundle(d, "B", {"items": ["T", "H"], "robux": 249}, p); p
     ['Store B: a bundle is one tower set + one hunter skin + one weapon skin (#412), got tower, hunter']
     >>> p = []; validate_bundle(d, "B", {"items": ["T", "H", "W"], "robux": 300}, p); p
-    ['Store B: R$300 buys 1,126,408 Amber in the best pack, more than its items cost (1,100,000): a trap']
+    []
+    >>> d["Store"]["S"] = {"grant": "amber", "amount": 1300000, "robux": 249}
+    >>> p = []; validate_bundle(d, "B", {"items": ["T", "H", "W"], "robux": 300}, p); p
+    ['Store B: R$300 buys 1,566,265 Amber in the best pack, more than its items cost (1,100,000): a trap']
     """
     kinds, total, before = [], 0, len(problems)
     for item in row["items"]:
@@ -2357,7 +2363,7 @@ def validate_bundle(data, key, row, problems):
             total += s["price"]
     if sorted(kinds) != ["hunter", "tower", "weapon"]:
         problems.append(f"Store {key}: a bundle is one tower set + one hunter skin + one weapon skin (#412), got {', '.join(kinds)}")
-    rate = best_amber_per_robux(data)
+    rate = best_amber_per_robux(data, row["robux"])
     if len(problems) == before and rate and row["robux"] and row["robux"] * rate > total:
         problems.append(f"Store {key}: R${int(row['robux'])} buys {int(row['robux'] * rate):,} Amber in the best pack, "
                         f"more than its items cost ({total:,}): a trap")
