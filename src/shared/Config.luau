@@ -186882,10 +186882,10 @@ return table.freeze({
 			robux = 799,
 			id = nil,
 			grant = "amber",
-			amount = 4000000,
+			amount = 4200000,
 			items = {},
 			random = false,
-			line = "4,000,000 Amber — about 23 hours of Normal hunting.",
+			line = "4,200,000 Amber — about 24 hours of Normal hunting.",
 		},
 		TRAINING_2X = {
 			tab = "Passes",

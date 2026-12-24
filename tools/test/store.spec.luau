@@ -256,7 +256,7 @@ test("T143b numbers: Amber packs, bundles, Hatch now (Mud R$5), Finish this leve
 	local packs = {
 		AMBER_SACK = { 150000, "150,000 Amber — about 50 minutes of Normal hunting." },
 		AMBER_CRATE = { 700000, "700,000 Amber — about 4 hours of Normal hunting." },
-		AMBER_WAGON = { 4000000, "4,000,000 Amber — about 23 hours of Normal hunting." },
+		AMBER_WAGON = { 4200000, "4,200,000 Amber — about 24 hours of Normal hunting." },
 	}
 	for key, w in packs do
 		eq(Store.row(key).amount, w[1], `{key} Amber`)
@@ -389,5 +389,10 @@ test("value rises with spend (Jovan 2026-12-22): Amber packs and skin bundles ne
 			ok(rate >= last, `{key}: {math.floor(rate)} Amber per Robux, below the cheaper item before it`)
 			last = rate
 		end
+	end
+	-- The dearest Amber pack is the best deal of all, bundles included (#471).
+	local wagon = amberOf("AMBER_WAGON") / Store.row("AMBER_WAGON").robux
+	for _, key in { "TREEHOUSE_BUNDLE", "STONE_AGE_BUNDLE", "BRASS_GEAR_BUNDLE", "MIDNIGHT_BUNDLE", "GOLD_RUSH_BUNDLE" } do
+		ok(wagon > amberOf(key) / Store.row(key).robux, `the Wagon beats {key} per Robux`)
 	end
 end)
