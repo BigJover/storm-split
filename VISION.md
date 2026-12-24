@@ -232,3 +232,7 @@ Notes for whoever plans it: the hub is most likely its own place reached by tele
 only works once the game is published (like the lobby place in Phase 8); pets would be one
 more saved collection in `Progression`/`Profile`; anything that affects combat must respect
 PvP parity rules (pets support, never out-damage a hunter).
+
+## World expansion (Jovan 2026-12-24)
+
+8 maps (biomes incl. tropical/deep/icy ocean, winter = Ice Age), water towers + water hero, biome dinos, a boss per map rising in "mythicalness" from the Great T-Rex to the Kraken, a VFX/animation sweep, more heroes. Full vision + proposal: `WORLD.md`.
